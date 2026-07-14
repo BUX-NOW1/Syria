@@ -1,0 +1,121 @@
+<div class="p-6">
+    <div id="referral-section">
+        <div class="bg-[#161b22] p-6 rounded-3xl mb-6 border border-gray-800 text-center">
+            <p class="text-xs text-gray-400 mb-2">رابط الدعوة الخاص بك</p>
+            <div id="ref-link-box" class="bg-black p-3 rounded-xl border border-blue-500 mb-4 text-blue-400 text-xs break-all">يتم التحميل...</div>
+            <div class="flex gap-2">
+                <button onclick="window.copyLink()" class="flex-1 bg-[#00d2ff] py-2 rounded-xl font-bold text-black text-sm">نسخ الرابط</button>
+                <button onclick="window.copyCode()" class="flex-1 bg-gray-700 py-2 rounded-xl font-bold text-white text-sm">نسخ الكود</button>
+            </div>
+        </div>
+
+        <div id="invitation-input-section" class="bg-[#161b22] p-4 rounded-2xl mb-6 border border-gray-800">
+            <p class="text-xs text-gray-400 mb-2">أدخل كود صديقك للانضمام لفريقه:</p>
+            <div class="flex gap-2">
+                <input type="text" id="referral-code" placeholder="أدخل الكود" class="flex-1 bg-black p-3 rounded-xl border border-gray-700 text-sm">
+                <button onclick="window.applyReferral()" class="bg-[#00d2ff] px-4 rounded-xl font-bold text-black text-sm">تفعيل</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="invitation-status"></div>
+
+    <div class="bg-gradient-to-r from-blue-600 to-blue-800 p-6 rounded-3xl mb-6 text-center shadow-lg">
+        <p class="text-xs opacity-80">أرباح الفريق القابلة للتحصيل</p>
+        <h1 class="text-3xl font-bold my-2" id="team-balance">0.00$</h1>
+        <button onclick="window.collectTeamProfit()" class="bg-white text-blue-800 px-8 py-2 rounded-full font-bold text-sm">تحصيل الأرباح</button>
+    </div>
+
+    <div class="flex bg-[#161b22] p-1 rounded-2xl mb-6 border border-gray-800">
+        <button onclick="window.switchTab('inviterA')" class="tab-btn flex-1 py-2 rounded-xl text-xs font-bold bg-[#00d2ff] text-black">المستوى A</button>
+        <button onclick="window.switchTab('inviterB')" class="tab-btn flex-1 py-2 rounded-xl text-xs font-bold">المستوى B</button>
+        <button onclick="window.switchTab('inviterC')" class="tab-btn flex-1 py-2 rounded-xl text-xs font-bold">المستوى C</button>
+    </div>
+
+    <div class="bg-[#161b22] p-4 rounded-xl border border-gray-800">
+        <table class="w-full text-center text-xs">
+            <thead><tr class="text-gray-400 border-b border-gray-700"><th class="pb-2">المستخدم</th><th class="pb-2">الإيداع</th></tr></thead>
+            <tbody id="referral-table"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    (function() {
+        if(!auth.currentUser) return;
+        const uid = auth.currentUser.uid;
+        const userRef = db.collection('users').doc(uid);
+        
+        // متغير عالمي داخل السكوب ليتم الوصول إليه من دوال النسخ
+        let currentCode = "";
+
+        userRef.onSnapshot(doc => {
+            const data = doc.data();
+            currentCode = data.myReferralCode;
+            document.getElementById('ref-link-box').innerText = "https://buxnow.com/register?ref=" + currentCode;
+            document.getElementById('team-balance').innerText = (data.teamBalance || 0).toFixed(2) + "$";
+            
+            if (data.inviterA) {
+                document.getElementById('invitation-input-section').style.display = 'none';
+                document.getElementById('invitation-status').innerHTML = `
+                    <div class="bg-green-900/50 border border-green-700 text-green-300 p-3 rounded-2xl text-xs text-center mb-6">
+                        ✅ أنت تنتمي لفريق: <strong>${data.invitedBy || 'صديق'}</strong>
+                    </div>`;
+            }
+        });
+
+        window.copyLink = () => { 
+            if(currentCode) {
+                navigator.clipboard.writeText("https://buxnow.com/register?ref=" + currentCode); 
+                alert("تم نسخ الرابط!"); 
+            }
+        };
+        
+        window.copyCode = () => { 
+            if(currentCode) {
+                navigator.clipboard.writeText(currentCode); 
+                alert("تم نسخ الكود!"); 
+            }
+        };
+
+        window.applyReferral = async () => {
+            const code = document.getElementById('referral-code').value.trim();
+            if(!code) return alert("أدخل الكود");
+            
+            const query = await db.collection('users').where('myReferralCode', '==', code).get();
+            if(query.empty) return alert("الكود غير موجود!");
+            
+            const inviterDoc = query.docs[0];
+            const inviterData = inviterDoc.data();
+            
+            if(inviterDoc.id === uid) return alert("لا يمكنك دعوة نفسك!");
+
+            await userRef.update({
+                inviterA: inviterDoc.id,
+                inviterB: inviterData.inviterA || null,
+                inviterC: inviterData.inviterB || null,
+                invitedBy: inviterData.username || "صديق"
+            });
+            alert("تم الربط بنجاح!");
+        };
+
+        window.switchTab = async (level) => {
+            const tbody = document.getElementById('referral-table');
+            tbody.innerHTML = "<tr><td colspan='2' class='py-4'>جاري التحميل...</td></tr>";
+            
+            const snap = await db.collection('users').where(level, '==', uid).get();
+            tbody.innerHTML = "";
+            snap.forEach(doc => {
+                const u = doc.data();
+                tbody.innerHTML += `<tr class="border-b border-gray-800"><td class="py-3">${u.username || 'مستخدم'}</td><td class="py-3">${(u.totalDeposit || 0).toFixed(2)}$</td></tr>`;
+            });
+        };
+
+        window.collectTeamProfit = async () => {
+            const balance = parseFloat(document.getElementById('team-balance').innerText);
+            if(balance <= 0) return alert("لا يوجد رصيد للتحصيل!");
+            await userRef.update({ balance: firebase.firestore.FieldValue.increment(balance), teamBalance: 0 });
+            alert("تم التحصيل!");
+        };
+    })();
+</script>

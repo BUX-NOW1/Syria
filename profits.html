@@ -1,0 +1,88 @@
+<div class="p-6">
+    <div class="flex bg-[#161b22] p-1 rounded-2xl mb-6 border border-gray-800">
+        <button onclick="loadPage('plans')" class="flex-1 py-2 rounded-xl font-bold text-gray-400">الباقات</button>
+        <button class="flex-1 py-2 rounded-xl font-bold bg-[#00d2ff] text-black">أرباحي</button>
+    </div>
+
+    <div id="purchased-plans-container" class="grid grid-cols-2 gap-4">
+        <p class="text-gray-500 text-center col-span-2 mt-10">جاري تحميل باقاتك...</p>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const container = document.getElementById('purchased-plans-container');
+        const userRef = db.collection('users').doc(auth.currentUser.uid);
+
+        async function loadMyPlans() {
+            const snap = await userRef.collection('myPlans').get();
+            container.innerHTML = "";
+            
+            if (snap.empty) {
+                container.innerHTML = `<p class="text-gray-500 text-center col-span-2 mt-10">لا توجد باقات مشتركة</p>`;
+                return;
+            }
+
+            for (const doc of snap.docs) {
+                const data = doc.data();
+                const plan = await db.collection('plans').doc(data.planId).get();
+                if(!plan.exists) continue;
+                
+                const p = plan.data();
+                const imgUrl = p.image || p.imageUrl || 'https://via.placeholder.com/150';
+                
+                const div = document.createElement('div');
+                div.className = "bg-[#161b22] p-3 rounded-3xl border border-gray-800 text-center shadow-xl";
+                div.innerHTML = `
+                    <img src="${imgUrl}" class="w-full h-20 object-cover rounded-2xl mb-2 border border-gray-600">
+                    <h3 class="font-bold text-white text-sm">${p.name}</h3>
+                    <p class="text-[10px] text-gray-400 mb-2">الصلاحية: ${data.duration} يوم</p>
+                    <button id="collect-${doc.id}" class="w-full py-2 rounded-xl text-xs font-bold text-white transition bg-green-600">
+                        تحصيل ${p.dailyProfit}$
+                    </button>
+                    <p class="text-[9px] text-blue-400 mt-2" id="timer-${doc.id}">جاري التحقق...</p>
+                `;
+                container.appendChild(div);
+
+                // دالة تحديث الحالة والعداد
+                const updateStatus = () => {
+                    const now = new Date();
+                    const syriaTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Damascus"}));
+                    const lastCollected = new Date(data.lastCollected);
+                    const collectedToday = lastCollected.toDateString() === syriaTime.toDateString();
+
+                    const btn = document.getElementById(`collect-${doc.id}`);
+                    const timer = document.getElementById(`timer-${doc.id}`);
+
+                    if (collectedToday) {
+                        btn.disabled = true;
+                        btn.className = "w-full py-2 rounded-xl text-xs font-bold text-white transition bg-gray-600";
+                        btn.innerText = "تم التحصيل اليوم";
+                        
+                        // حساب الوقت لـ 12 صباحاً
+                        const midnight = new Date(syriaTime);
+                        midnight.setHours(24, 0, 0, 0);
+                        const diff = midnight - syriaTime;
+                        const hours = Math.floor(diff / 3600000);
+                        const mins = Math.floor((diff % 3600000) / 60000);
+                        timer.innerText = `يفتح بعد: ${hours}س ${mins}د`;
+                    } else {
+                        btn.disabled = false;
+                        timer.innerText = "متاح للتحصيل الآن!";
+                    }
+                };
+
+                updateStatus();
+                setInterval(updateStatus, 60000); // تحديث العداد كل دقيقة
+
+                document.getElementById(`collect-${doc.id}`).onclick = async () => {
+                    await userRef.update({ balance: firebase.firestore.FieldValue.increment(p.dailyProfit) });
+                    await userRef.collection('myPlans').doc(doc.id).update({ lastCollected: Date.now() });
+                    alert("تم التحصيل بنجاح!");
+                    loadMyPlans();
+                };
+            }
+        }
+        loadMyPlans();
+    })();
+</script>

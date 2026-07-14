@@ -1,0 +1,126 @@
+<div class="p-6 space-y-6">
+    <div class="flex bg-[#161b22] p-1 rounded-2xl border border-gray-800">
+        <button id="btn-dep-tab" onclick="switchTabContent('dep-content')" class="flex-1 py-3 rounded-xl font-bold bg-[#00d2ff] text-black text-sm">إيداع</button>
+        <button id="btn-with-tab" onclick="switchTabContent('with-content')" class="flex-1 py-3 rounded-xl font-bold bg-transparent text-gray-400 text-sm">سحب</button>
+    </div>
+
+    <div id="dep-content" class="tab-content space-y-4">
+        <div class="bg-[#161b22] p-6 rounded-3xl border border-gray-800 shadow-xl">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="bg-blue-500/10 p-3 rounded-2xl">
+                    <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="text-white font-bold">إيداع USDT (BEP20)</h3>
+                    <p class="text-[10px] text-gray-500">انسخ العنوان أدناه لإتمام التحويل</p>
+                </div>
+            </div>
+            <div class="bg-black/50 p-4 rounded-2xl border border-gray-700 mb-4 overflow-hidden">
+                <p class="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">Wallet Address</p>
+                <span id="wallet-addr" class="text-xs text-blue-400 font-mono break-all block py-2">0x94847e0db3a85de0fe53915d96812dd300ec9062</span>
+            </div>
+            <button onclick="copyWalletAddress()" class="w-full flex items-center justify-center gap-2 bg-[#00d2ff] hover:bg-[#00b8e6] text-black py-3 rounded-xl font-bold text-sm transition-all active:scale-95">نسخ العنوان</button>
+        </div>
+
+        <div class="bg-[#161b22] p-6 rounded-3xl border border-gray-800">
+            <input type="number" id="dep-amount" placeholder="المبلغ (الحد الأدنى 50$)" class="w-full bg-black p-4 rounded-xl mb-3 border border-gray-700 text-white outline-none text-sm">
+            <input type="file" id="dep-proof" class="w-full bg-black p-3 rounded-xl mb-4 text-sm text-gray-400">
+            <div id="upload-progress-container" class="hidden w-full bg-gray-700 h-2 rounded-full mb-4 overflow-hidden">
+                <div id="upload-bar" class="bg-[#00d2ff] h-full w-0 transition-all duration-300"></div>
+            </div>
+            <button id="btn-send-dep" class="w-full bg-[#00d2ff] py-4 rounded-xl font-bold text-black text-sm transition hover:opacity-90">إرسال طلب الإيداع</button>
+        </div>
+    </div>
+
+    <div id="with-content" class="tab-content hidden space-y-4">
+        <div class="bg-[#161b22] p-6 rounded-3xl border border-gray-800">
+            <h3 class="text-white font-bold mb-4">طلب سحب أرباح (الحد الأدنى 10$)</h3>
+            <input type="number" id="with-amount" placeholder="المبلغ ($)" class="w-full bg-black p-4 rounded-xl mb-3 border border-gray-700 text-white outline-none text-sm">
+            <input type="text" id="with-address" placeholder="عنوان محفظة السحب USDT" class="w-full bg-black p-4 rounded-xl mb-4 border border-gray-700 text-white outline-none text-sm">
+            <button id="btn-send-with" class="w-full bg-[#00d2ff] py-4 rounded-xl font-bold text-black text-sm transition hover:opacity-90">طلب سحب الآن</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1. التبديل بين التبويبات
+    function switchTabContent(contentId) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+        document.getElementById(contentId).classList.remove('hidden');
+        const isDep = (contentId === 'dep-content');
+        document.getElementById('btn-dep-tab').className = isDep ? 'flex-1 py-3 rounded-xl font-bold bg-[#00d2ff] text-black text-sm' : 'flex-1 py-3 rounded-xl font-bold bg-transparent text-gray-400 text-sm';
+        document.getElementById('btn-with-tab').className = !isDep ? 'flex-1 py-3 rounded-xl font-bold bg-[#00d2ff] text-black text-sm' : 'flex-1 py-3 rounded-xl font-bold bg-transparent text-gray-400 text-sm';
+    }
+
+    // 2. نسخ العنوان
+    function copyWalletAddress() {
+        const addr = document.getElementById('wallet-addr').innerText;
+        navigator.clipboard.writeText(addr).then(() => alert("تم نسخ العنوان!"));
+    }
+
+    // 3. منطق إرسال الإيداع
+    document.getElementById('btn-send-dep').addEventListener('click', async () => {
+        const amount = parseFloat(document.getElementById('dep-amount').value);
+        const file = document.getElementById('dep-proof').files[0];
+        const btn = document.getElementById('btn-send-dep');
+        const bar = document.getElementById('upload-bar');
+        const container = document.getElementById('upload-progress-container');
+
+        if (!amount || amount < 50) return alert("الحد الأدنى للإيداع 50$");
+        if (!file) return alert("يرجى اختيار صورة الإثبات");
+
+        btn.disabled = true;
+        btn.innerText = "جاري الرفع...";
+        container.classList.remove('hidden');
+        bar.style.width = "50%";
+
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = async () => {
+            try {
+                const res = await fetch("https://api.imgbb.com/1/upload?key=0d2961e1eea226a9d57785ad0d6f3b84", {
+                    method: "POST", body: new URLSearchParams({image: reader.result.split(',')[1]})
+                });
+                const data = await res.json();
+                bar.style.width = "100%";
+                await db.collection('transactions').add({
+                    uid: auth.currentUser.uid,
+                    type: 'deposit',
+                    amount: amount,
+                    proofUrl: data.data.url,
+                    status: 'pending',
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                alert("تم إرسال طلب الإيداع بنجاح!");
+            } catch (e) { alert("حدث خطأ أثناء الرفع"); }
+            finally {
+                btn.disabled = false;
+                btn.innerText = "إرسال طلب الإيداع";
+                container.classList.add('hidden');
+            }
+        };
+    });
+
+    // 4. منطق إرسال السحب
+    document.getElementById('btn-send-with').addEventListener('click', async () => {
+        const amount = parseFloat(document.getElementById('with-amount').value);
+        const address = document.getElementById('with-address').value;
+        const uid = auth.currentUser.uid;
+        if (!amount || amount < 10) return alert("الحد الأدنى للسحب 10$");
+        if (!address) return alert("يرجى إدخال عنوان المحفظة");
+
+        try {
+            const user = await db.collection('users').doc(uid).get();
+            if ((user.data().balance || 0) < amount) return alert("رصيدك لا يكفي!");
+            await db.collection('transactions').add({
+                uid: uid,
+                type: 'withdraw',
+                amount: amount,
+                address: address,
+                status: 'pending',
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            alert("تم إرسال طلب السحب بنجاح!");
+        } catch (e) { alert("حدث خطأ أثناء الاتصال"); }
+    });
+</script>

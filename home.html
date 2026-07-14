@@ -1,0 +1,96 @@
+<div class="p-6">
+    <div class="bg-gradient-to-r from-blue-600 to-blue-800 p-6 rounded-3xl text-center shadow-lg">
+        <p class="text-white/80">إجمالي الرصيد</p>
+        <h1 class="text-4xl font-bold my-2" id="main-bal">0.00 USDT</h1>
+    </div>
+
+    <div class="mt-6 bg-[#161b22] p-6 rounded-3xl border border-gray-800">
+        <h3 class="text-lg font-bold mb-2">المهام اليومية</h3>
+        <p class="text-xs text-gray-400 mb-4" id="ads-counter">جاري التحقق من المهام...</p>
+        <button id="ad-btn" class="w-full bg-[#00d2ff] py-3 rounded-xl font-bold text-black transition hover:opacity-90">
+            مشاهدة إعلان
+        </button>
+    </div>
+</div>
+
+<script>
+    (function() {
+        if (!auth.currentUser) return;
+
+        const userRef = db.collection('users').doc(auth.currentUser.uid);
+        const adBtn = document.getElementById('ad-btn');
+
+        // تعريف دالة ربط البيانات لضمان أنها تُنفذ في كل مرة
+        function startRealtimeUpdates() {
+            window.currentUnsubscribe = userRef.onSnapshot(doc => {
+                if (!doc.exists) return;
+                const data = doc.data();
+                const balance = data.balance || 0;
+                const adsCount = data.adsCount || 0;
+                
+                document.getElementById('main-bal').innerText = balance.toFixed(2) + " USDT";
+                document.getElementById('ads-counter').innerText = `تم إكمال ${adsCount} من 15 مهمة اليوم`;
+                
+                if (adsCount >= 15) {
+                    adBtn.disabled = true;
+                    adBtn.innerText = "لقد انتهت مهام اليوم";
+                    adBtn.className = "w-full bg-gray-600 py-3 rounded-xl font-bold text-white";
+                }
+            }, (error) => {
+                console.error("Firestore Error:", error);
+            });
+        }
+
+        // استدعاء دالة التحديث
+        startRealtimeUpdates();
+
+        // نظام الإعلان
+        adBtn.onclick = async () => {
+            const doc = await userRef.get();
+            if ((doc.data().adsCount || 0) >= 15) return alert("لقد استهلكت مهام اليوم!");
+
+            const adUrl = "https://omg10.com/4/10908088"; 
+            const win = window.open(adUrl, '_blank');
+            let seconds = 0;
+            let isCompleted = false;
+
+            adBtn.disabled = true;
+            adBtn.innerText = "جاري المشاهدة (10ث)...";
+
+            const timer = setInterval(() => {
+                seconds++;
+                if (win.closed) {
+                    clearInterval(timer);
+                    if (!isCompleted) {
+                        alert("فشلت المهمة! يجب البقاء في الصفحة 10 ثوانٍ.");
+                        resetButton();
+                    }
+                } else if (seconds >= 10) {
+                    clearInterval(timer);
+                    isCompleted = true;
+                    win.close();
+                    completeAd();
+                }
+            }, 1000);
+        };
+
+        function resetButton() {
+            adBtn.disabled = false;
+            adBtn.innerText = "مشاهدة إعلان";
+        }
+
+        async function completeAd() {
+            try {
+                await userRef.update({
+                    balance: firebase.firestore.FieldValue.increment(0.10),
+                    adsCount: firebase.firestore.FieldValue.increment(1)
+                });
+                alert("تم إضافة 0.10 USDT لرصيدك!");
+                resetButton();
+            } catch (e) {
+                alert("خطأ في الاتصال.");
+                resetButton();
+            }
+        }
+    })();
+</script>

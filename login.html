@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BUX_NOW | الدخول</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-[#0a0b10] text-white flex justify-center items-center h-screen font-sans">
+
+<div class="bg-[#161b22] p-8 rounded-3xl border border-gray-800 w-[90%] max-w-sm text-center shadow-2xl">
+    <h2 id="auth-title" class="text-2xl font-bold mb-6 text-[#00d2ff]">إنشاء حساب</h2>
+    
+    <div id="register-fields">
+        <input type="text" id="reg-name" placeholder="الاسم الكامل" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-4 outline-none focus:border-[#00d2ff]">
+    </div>
+    
+    <input type="text" id="auth-phone" placeholder="رقم الهاتف" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-4 outline-none focus:border-[#00d2ff]">
+    <input type="password" id="auth-pass" placeholder="كلمة المرور" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-6 outline-none focus:border-[#00d2ff]">
+    
+    <button onclick="handleAuth()" id="auth-btn" class="w-full bg-[#00d2ff] py-4 rounded-xl font-bold text-black hover:opacity-90 transition">تسجيل</button>
+    
+    <div onclick="toggleMode()" id="toggle-text" class="text-[#00d2ff] cursor-pointer mt-6 text-sm font-bold">لديك حساب؟ سجل دخولك</div>
+</div>
+
+<script>
+    // تهيئة Firebase
+    const firebaseConfig = {
+        apiKey: "AIzaSyD7bMeOopaQ_Qqd9R6lnADVMvrM_gOExhc",
+        authDomain: "youssef-2f87d.firebaseapp.com",
+        projectId: "youssef-2f87d",
+        storageBucket: "youssef-2f87d.firebasestorage.app",
+        messagingSenderId: "299895747596",
+        appId: "1:299895747596:android:35b92ab447c069c3ffea29"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let isLogin = false;
+
+    function toggleMode() {
+        isLogin = !isLogin;
+        document.getElementById('auth-title').innerText = isLogin ? "تسجيل الدخول" : "إنشاء حساب";
+        document.getElementById('auth-btn').innerText = isLogin ? "دخول" : "تسجيل";
+        document.getElementById('toggle-text').innerText = isLogin ? "ليس لديك حساب؟ أنشئ واحداً" : "لديك حساب؟ سجل دخولك";
+        document.getElementById('register-fields').style.display = isLogin ? "none" : "block";
+    }
+
+    async function handleAuth() {
+        const phone = document.getElementById('auth-phone').value + "@buxnow.com";
+        const pass = document.getElementById('auth-pass').value;
+        const name = document.getElementById('reg-name').value;
+
+        try {
+            if (!isLogin) {
+                // إنشاء الحساب
+                const userCred = await auth.createUserWithEmailAndPassword(phone, pass);
+                await db.collection('users').doc(userCred.user.uid).set({
+                    username: name,
+                    phone: document.getElementById('auth-phone').value,
+                    balance: 0.00,
+                    myReferralCode: Math.random().toString(36).substring(7).toUpperCase(),
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                window.location.href = "index.html"; 
+            } else {
+                // تسجيل الدخول
+                await auth.signInWithEmailAndPassword(phone, pass);
+                window.location.href = "index.html";
+            }
+        } catch (e) {
+            alert("خطأ: " + e.message);
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<div class="p-6">
+    <div class="text-center mb-8">
+        <div class="w-24 h-24 bg-[#161b22] rounded-full mx-auto mb-4 border-2 border-blue-500 flex items-center justify-center shadow-lg">
+            <i class="fa-solid fa-user text-4xl text-blue-500"></i>
+        </div>
+        <h2 id="user-name" class="text-xl font-bold text-white">جاري التحميل...</h2>
+        <p class="text-gray-400 text-sm">ID: <span id="user-id">...</span></p>
+    </div>
+
+    <div class="bg-[#161b22] p-4 rounded-2xl mb-6 border border-gray-800">
+        <p class="text-gray-400 text-xs mb-2">كود المنحة (من الأدمن)</p>
+        <div class="flex gap-2">
+            <input type="text" id="promo-code" placeholder="أدخل الكود هنا" class="flex- bg-black p-3 rounded-xl border border-gray-700 outline-none text-white text-sm">
+            <button onclick="applyPromo()" class="bg-[#00d2ff] px-6 rounded-xl font-bold text-black text-sm">تفعيل</button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4 mb-6">
+        <a href="https://t.me/your_channel" target="_blank" class="bg-[#161b22] p-4 rounded-2xl border border-gray-800 text-center hover:border-blue-500 transition">
+            <i class="fa-brands fa-telegram text-2xl text-blue-400"></i>
+            <p class="text-[10px] mt-2 text-gray-300">قناة التليجرام</p>
+        </a>
+        <a href="https://wa.me/your_number" target="_blank" class="bg-[#161b22] p-4 rounded-2xl border border-gray-800 text-center hover:border-green-500 transition">
+            <i class="fa-brands fa-whatsapp text-2xl text-green-500"></i>
+            <p class="text-[10px] mt-2 text-gray-300">واتساب الدعم</p>
+        </a>
+    </div>
+
+    <div class="space-y-3 mb-8">
+        <button onclick="loadPage('deposits_history')" class="w-full bg-[#161b22] p-4 rounded-xl border border-gray-800 flex justify-between items-center text-right text-sm">
+            <span>سجل الإيداع</span> <i class="fa-solid fa-chevron-left text-gray-500"></i>
+        </button>
+        <button onclick="loadPage('withdraws_history')" class="w-full bg-[#161b22] p-4 rounded-xl border border-gray-800 flex justify-between items-center text-right text-sm">
+            <span>سجل السحب</span> <i class="fa-solid fa-chevron-left text-gray-500"></i>
+        </button>
+    </div>
+
+    <button onclick="document.getElementById('logout-dialog').classList.remove('hidden')" class="w-full py-3 border border-red-500/50 text-red-500 rounded-xl font-bold text-sm">تسجيل خروج</button>
+</div>
+
+<div id="logout-dialog" class="fixed inset-0 bg-black/80 hidden flex items-center justify-center z-[9999] p-4">
+    <div class="bg-[#161b22] p-8 rounded-3xl w-full max-w-sm text-center border border-gray-700">
+        <h3 class="text-lg font-bold mb-6 text-white">تأكيد تسجيل الخروج؟</h3>
+        <div class="flex gap-4">
+            <button onclick="document.getElementById('logout-dialog').classList.add('hidden')" class="flex-1 py-3 bg-gray-700 rounded-xl text-white">إلغاء</button>
+            <button onclick="auth.signOut().then(() => window.location.reload())" class="flex-1 py-3 bg-red-600 rounded-xl text-white">خروج</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // دالة لجلب البيانات وتحديث الواجهة
+    async function initProfileData() {
+        const user = auth.currentUser;
+        if (user) {
+            try {
+                const doc = await db.collection('users').doc(user.uid).get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    document.getElementById('user-name').innerText = data.username || "مستخدم";
+                    document.getElementById('user-id').innerText = user.uid.substring(0, 8);
+                }
+            } catch (e) {
+                console.error("خطأ:", e);
+            }
+        }
+    }
+
+    // تشغيل الدالة فور تحميل الصفحة
+    initProfileData();
+
+    // دالة تفعيل الكود
+    async function applyPromo() {
+        const code = document.getElementById('promo-code').value.trim();
+        if (!code) return alert("يرجى إدخال الكود");
+        
+        const uid = auth.currentUser.uid;
+        const promoRef = db.collection('promoCodes').doc(code);
+        
+        try {
+            const doc = await promoRef.get();
+            if (doc.exists && !doc.data().used) {
+                const amount = doc.data().amount;
+                await db.collection('users').doc(uid).update({
+                    balance: firebase.firestore.FieldValue.increment(amount)
+                });
+                await promoRef.update({ used: true, usedBy: uid });
+                alert("تم إضافة " + amount + "$ بنجاح!");
+            } else {
+                alert("الكود غير صحيح أو مستخدم مسبقاً!");
+            }
+        } catch (e) {
+            alert("خطأ: " + e.message);
+        }
+    }
+</script>

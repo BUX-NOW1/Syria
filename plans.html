@@ -1,0 +1,70 @@
+<div class="p-6">
+    <div class="flex bg-[#161b22] p-1 rounded-2xl mb-6 border border-gray-800">
+        <button class="flex-1 py-2 rounded-xl font-bold bg-[#00d2ff] text-black">الباقات</button>
+        <button onclick="loadPage('profits')" class="flex-1 py-2 rounded-xl font-bold text-gray-400">أرباحي</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4" id="plans-container">
+        <p class="text-gray-500 text-center col-span-2 mt-10">جاري تحميل الباقات...</p>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const container = document.getElementById('plans-container');
+        const uid = auth.currentUser.uid;
+        const userRef = db.collection('users').doc(uid);
+
+        db.collection('plans').get().then(snapshot => {
+            container.innerHTML = "";
+            snapshot.forEach(doc => {
+                const p = doc.data();
+                // تصحيح: تعريف رابط الصورة قبل استخدامه
+                const imgUrl = p.image || p.imageUrl || 'https://via.placeholder.com/150';
+                
+                const div = document.createElement('div');
+                div.className = "bg-[#161b22] p-3 rounded-3xl border border-gray-800 text-center shadow-xl";
+                
+                // استخدام `imgUrl` المعرف
+                div.innerHTML = `
+                    <img src="${imgUrl}" class="w-20 h-20 rounded-2xl mx-auto mb-3 object-cover border border-gray-600">
+                    <h3 class="font-bold text-white text-sm mb-1">${p.name}</h3>
+                    <div class="text-[10px] text-gray-400 mb-4 space-y-1">
+                        <p>السعر: <span class="text-white">${p.price}$</span></p>
+                        <p>ربح يومي: <span class="text-green-500">${p.dailyProfit}$</span></p>
+                        <p>المدة: <span class="text-white">${p.duration} يوم</span></p>
+                    </div>
+                    <button id="buy-${doc.id}" class="w-full bg-[#00d2ff] text-black py-2 rounded-xl font-bold text-xs transition hover:opacity-80">
+                        شراء الآن
+                    </button>
+                `;
+                container.appendChild(div);
+
+                // ربط حدث الشراء هنا داخل الـ forEach لضمان رؤية doc.id و p
+                document.getElementById(`buy-${doc.id}`).onclick = async () => {
+                    const userDoc = await userRef.get();
+                    if (userDoc.data().balance < p.price) return alert("رصيدك غير كافٍ!");
+
+                    const myPlansRef = userRef.collection('myPlans');
+                    const existingPlan = await myPlansRef.where('planId', '==', doc.id).get();
+
+                    if (!existingPlan.empty) {
+                        await existingPlan.docs[0].ref.update({
+                            duration: firebase.firestore.FieldValue.increment(p.duration)
+                        });
+                    } else {
+                        await myPlansRef.add({ 
+                            planId: doc.id, 
+                            purchaseDate: Date.now(), 
+                            duration: p.duration, 
+                            lastCollected: 0 
+                        });
+                    }
+
+                    await userRef.update({ balance: firebase.firestore.FieldValue.increment(-p.price) });
+                    alert("تم شراء الباقة بنجاح!");
+                };
+            });
+        });
+    })();
+</script>
